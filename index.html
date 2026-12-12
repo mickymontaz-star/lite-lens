@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Lite Lens: point your camera, learn what you see</title>
-<meta name="description" content="A camera explainer built for slow data. Photos are shrunk on your phone first, so answers come fast on 3G. Pay from your own Pollinations balance.">
+<title>Lite Lens: point, learn, then prove it</title>
+<meta name="description" content="Point your camera, get an explanation, then take a quick quiz and build a collection of what you have learned. Built for slow data. Pay from your own Pollinations balance.">
 <meta name="theme-color" content="#0f1720">
 <script defer src="https://cdn.jsdelivr.net/npm/@pollinations/ui@0.1.0-alpha.20/dist/connect.js"></script>
 <style>
@@ -44,6 +44,18 @@ select,input[type=text]{width:100%;padding:12px;border-radius:12px;border:1px so
 .stat b{color:var(--ink)}
 footer{color:var(--mute);font-size:12.5px;text-align:center;margin-top:18px}
 footer a{color:var(--acc)}
+.quiz{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.quiz h3{margin:0 0 6px;font-size:14px;color:var(--acc2);text-transform:uppercase;letter-spacing:.6px}
+.opt{display:block;width:100%;text-align:left;margin:6px 0;font-weight:500}
+.opt.right{background:#12361f;border-color:var(--acc)}
+.opt.wrong{background:#3a1717;border-color:var(--bad)}
+.fb{margin-top:8px;font-size:14px}
+.coll{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+.coll figure{margin:0;background:#0e1721;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.coll img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.coll figcaption{font-size:12px;padding:6px;color:var(--mute);line-height:1.3}
+.coll figcaption b{color:var(--ink);display:block}
+.score{color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
@@ -52,7 +64,7 @@ footer a{color:var(--acc)}
     <h1>Lite <span>Lens</span></h1>
     <polli-connect budget="1" expiry="7" models="text"></polli-connect>
   </header>
-  <p class="sub">Point your camera at anything. Get a clear explanation. Photos are shrunk on your phone first, so it stays fast on slow data.</p>
+  <p class="sub">Point your camera at anything, learn what it is, then take a one-question quiz and keep it in your collection. Photos are shrunk on your phone first, so it stays fast on slow data.</p>
 
   <div class="card" id="gate">
     <div class="gate">
@@ -104,6 +116,13 @@ footer a{color:var(--acc)}
       <div class="ans" id="ans" aria-live="polite"></div>
       <div class="row"><button id="say" hidden>Read aloud</button><button id="copy" hidden>Copy</button></div>
       <div class="meta" id="meta"></div>
+      <div class="quiz" id="quiz" hidden></div>
+    </div>
+
+    <div class="card" id="collCard" hidden>
+      <strong>My collection</strong> <span class="score" id="score"></span>
+      <div class="coll" id="coll"></div>
+      <div class="row"><button id="clearColl">Clear collection</button></div>
     </div>
   </div>
 
@@ -200,7 +219,7 @@ $('go').addEventListener('click',function(){
   {role:'system',content:sys},
   {role:'user',content:[{type:'text',text:ask},{type:'image_url',image_url:{url:dataUrl}}]}]};
  $('go').disabled=true;$('go').textContent='Looking...';
- $('out').hidden=false;$('ans').textContent='Thinking...';$('meta').textContent='';$('say').hidden=true;$('copy').hidden=true;
+ $('out').hidden=false;$('ans').textContent='Thinking...';$('meta').textContent='';$('say').hidden=true;$('copy').hidden=true;$('quiz').hidden=true;
  var t0=Date.now();
  fetch('https://gen.pollinations.ai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+k},body:JSON.stringify(body)})
  .then(function(r){
@@ -213,7 +232,7 @@ $('go').addEventListener('click',function(){
    var t=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'';
    if(!t)throw new Error('The model sent back nothing. Try again.');
    lastText=t;render(t);
-   $('say').hidden=!('speechSynthesis' in window);$('copy').hidden=false;
+   $('say').hidden=!('speechSynthesis' in window);$('copy').hidden=false;showQuizButton();
    var tk=d.usage&&d.usage.total_tokens;
    $('meta').textContent='Answered in '+((Date.now()-t0)/1000).toFixed(1)+'s'+(tk?(' using '+tk+' tokens'):'')+'. Paid from your own balance.';
  }).catch(function(e){
@@ -230,6 +249,79 @@ $('say').addEventListener('click',function(){
 $('copy').addEventListener('click',function(){
  if(navigator.clipboard)navigator.clipboard.writeText(lastText).then(function(){$('copy').textContent='Copied';setTimeout(function(){$('copy').textContent='Copy'},1200)});
 });
+
+/* ---------- Learn loop: quiz + collection (stored only on this phone) ---------- */
+var COLL_KEY='litelens.collection.v1', thumb=null, quizMeta=null;
+function loadColl(){try{return JSON.parse(localStorage.getItem(COLL_KEY)||'[]')}catch(e){return[]}}
+function saveColl(a){try{localStorage.setItem(COLL_KEY,JSON.stringify(a.slice(-24)))}catch(e){}}
+function drawColl(){
+ var a=loadColl(),box=$('coll');
+ $('collCard').hidden=!a.length;
+ var right=a.filter(function(x){return x.ok}).length;
+ $('score').textContent=a.length?(right+' of '+a.length+' answered right'):'';
+ box.innerHTML='';
+ a.slice().reverse().forEach(function(x){
+  var f=document.createElement('figure'),i=new Image();i.src=x.img;i.alt=x.name;
+  var c=document.createElement('figcaption');c.innerHTML='<b>'+esc(x.name)+'</b>'+(x.ok?'Got it':'Learning');
+  f.appendChild(i);f.appendChild(c);box.appendChild(f);
+ });
+}
+$('clearColl').addEventListener('click',function(){saveColl([]);drawColl()});
+function makeThumb(url){
+ return new Promise(function(res){
+  var im=new Image();im.onload=function(){
+   var c=document.createElement('canvas'),s=160;c.width=s;c.height=s;
+   var m=Math.min(im.naturalWidth,im.naturalHeight),sx=(im.naturalWidth-m)/2,sy=(im.naturalHeight-m)/2;
+   c.getContext('2d').drawImage(im,sx,sy,m,m,0,0,s,s);res(c.toDataURL('image/jpeg',0.6));
+  };im.onerror=function(){res(null)};im.src=url;
+ });
+}
+function callModel(k,body){
+ return fetch('https://gen.pollinations.ai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+k},body:JSON.stringify(body)})
+ .then(function(r){if(!r.ok)throw new Error('status '+r.status);return r.json()})
+ .then(function(d){return (d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||''});
+}
+function parseJSON(t){var m=t.match(/\{[\s\S]*\}/);if(!m)return null;try{return JSON.parse(m[0])}catch(e){return null}}
+
+function showQuizButton(){
+ var q=$('quiz');q.hidden=false;
+ q.innerHTML='<h3>Test what you learned</h3><button class="primary" id="quizBtn">Quiz me on this</button>';
+ $('quizBtn').addEventListener('click',startQuiz);
+}
+function startQuiz(){
+ var k=key();if(!k||!dataUrl)return;
+ var q=$('quiz');q.innerHTML='<h3>Test what you learned</h3><div class="hint">Making a question...</div>';
+ var lang=$('lang').value;
+ var sys='You write one short multiple choice question to check understanding of a photo. Answer in '+lang+'. Reply with JSON only, no other text: {"name":"2-4 word name of the main thing","question":"...","options":["A","B","C"],"answer":0,"why":"one sentence"}. Exactly 3 options, one correct, the wrong ones plausible. "answer" is the index 0-2 of the correct option. Base it on what is actually visible and on the explanation given. Never identify a real person.';
+ var body={model:MODEL,max_tokens:350,messages:[{role:'system',content:sys},
+  {role:'user',content:[{type:'text',text:'Explanation the learner just read:\n'+lastText+'\n\nWrite the question now.'},{type:'image_url',image_url:{url:dataUrl}}]}]};
+ callModel(k,body).then(function(t){
+  var j=parseJSON(t);
+  if(!j||!j.question||!j.options||j.options.length<2||typeof j.answer!=='number')throw new Error('bad');
+  quizMeta=j;renderQuiz();
+ }).catch(function(){q.innerHTML='<h3>Test what you learned</h3><div class="err">Could not make a question. Try again.</div><button id="quizBtn2">Try again</button>';$('quizBtn2').addEventListener('click',startQuiz)});
+}
+function renderQuiz(){
+ var j=quizMeta,q=$('quiz');
+ q.innerHTML='<h3>Test what you learned</h3><div>'+esc(String(j.question))+'</div><div id="opts"></div><div class="fb" id="fb" aria-live="polite"></div>';
+ j.options.forEach(function(o,i){
+  var b=document.createElement('button');b.className='opt';b.textContent=String(o);
+  b.addEventListener('click',function(){answer(i)});$('opts').appendChild(b);
+ });
+}
+function answer(i){
+ var j=quizMeta,ok=(i===j.answer);
+ var bs=document.querySelectorAll('#opts .opt');
+ Array.prototype.forEach.call(bs,function(b,n){b.disabled=true;if(n===j.answer)b.className='opt right';else if(n===i)b.className='opt wrong'});
+ $('fb').innerHTML=(ok?'<b>Correct.</b> ':'<b>Not quite.</b> ')+esc(String(j.why||''));
+ makeThumb(dataUrl).then(function(th){
+  if(!th)return;
+  var a=loadColl();a.push({name:String(j.name||'Something new').slice(0,40),img:th,ok:ok,t:Date.now()});
+  saveColl(a);drawColl();
+ });
+}
+drawColl();
+
 window.addEventListener('pagehide',stopCam);
 })();
 </script>
