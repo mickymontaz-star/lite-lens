@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lite Lens: point your camera, learn what you see</title>
+<meta name="description" content="A camera explainer built for slow data. Photos are shrunk on your phone first, so answers come fast on 3G. Pay from your own Pollinations balance.">
+<meta name="theme-color" content="#0f1720">
+<script defer src="https://cdn.jsdelivr.net/npm/@pollinations/ui@0.1.0-alpha.20/dist/connect.js"></script>
+<style>
+:root{--bg:#0f1720;--card:#17212d;--line:#243242;--ink:#eaf1f8;--mute:#93a4b6;--acc:#5be3a0;--acc2:#ffd166;--bad:#ff7b7b}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) 14px calc(24px + env(safe-area-inset-bottom))}
+.wrap{max-width:720px;margin:0 auto}
+@media (min-width:900px){.wrap{max-width:1180px}#app{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}#app>.card:nth-child(1){grid-column:1;grid-row:1}#app>.card:nth-child(2){grid-column:2;grid-row:1}#app>.card:nth-child(3){grid-column:1 / span 2}.stage{aspect-ratio:16/10}}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 0 6px}
+h1{font-size:20px;margin:0;letter-spacing:.2px}
+h1 span{color:var(--acc)}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+.stage{position:relative;aspect-ratio:4/3;background:#0a1118;border-radius:12px;overflow:hidden;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center}
+.stage video,.stage img{width:100%;height:100%;object-fit:cover;display:block}
+.hint{color:var(--mute);text-align:center;padding:16px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button,.btn{appearance:none;border:1px solid var(--line);background:#1d2a39;color:var(--ink);padding:12px 14px;border-radius:12px;font:600 15px system-ui;cursor:pointer;min-height:46px}
+button.primary{background:var(--acc);color:#05261a;border-color:var(--acc)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.grow{flex:1 1 140px}
+label{font-size:13px;color:var(--mute);display:block;margin:10px 0 4px}
+select,input[type=text]{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0e1721;color:var(--ink);font:16px system-ui;min-height:46px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:9px 12px;border-radius:999px;border:1px solid var(--line);background:#0e1721;color:var(--mute);font-size:14px;cursor:pointer;min-height:40px}
+.chip[aria-pressed=true]{background:var(--acc);color:#05261a;border-color:var(--acc);font-weight:700}
+.ans{white-space:pre-wrap;word-wrap:break-word}
+.ans h3{margin:14px 0 4px;font-size:14px;color:var(--acc2);text-transform:uppercase;letter-spacing:.6px}
+.meta{color:var(--mute);font-size:12.5px;margin-top:10px}
+.err{color:var(--bad)}
+.gate{text-align:center}
+.gate p{color:var(--mute);margin:6px 0 12px}
+.sr{position:absolute;left:-9999px}
+.stat{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:13px;margin-top:8px}
+.stat b{color:var(--ink)}
+footer{color:var(--mute);font-size:12.5px;text-align:center;margin-top:18px}
+footer a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Lite <span>Lens</span></h1>
+    <polli-connect budget="1" expiry="7" models="text"></polli-connect>
+  </header>
+  <p class="sub">Point your camera at anything. Get a clear explanation. Photos are shrunk on your phone first, so it stays fast on slow data.</p>
+
+  <div class="card" id="gate">
+    <div class="gate">
+      <strong>Connect to start</strong>
+      <p>Lite Lens uses your own Pollinations balance, so there are no ads and no accounts to make here. Tap the connect button above.</p>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="card">
+      <div class="stage" id="stage"><div class="hint" id="hint">Open the camera or choose a photo</div></div>
+      <div class="row">
+        <button class="primary grow" id="camBtn">Open camera</button>
+        <button class="grow" id="snapBtn" hidden>Take photo</button>
+        <label class="btn grow" style="margin:0;display:inline-flex;align-items:center;justify-content:center;text-align:center">
+          Choose photo<input type="file" id="file" accept="image/*" class="sr">
+        </label>
+      </div>
+      <div class="stat" id="stat"></div>
+    </div>
+
+    <div class="card">
+      <label>What do you want to know?</label>
+      <div class="chips" id="chips" role="group" aria-label="Explain mode">
+        <button class="chip" aria-pressed="true" data-m="explain">What is it?</button>
+        <button class="chip" aria-pressed="false" data-m="howto">How do I use or fix it?</button>
+        <button class="chip" aria-pressed="false" data-m="safe">Is it safe?</button>
+        <button class="chip" aria-pressed="false" data-m="read">Read and translate text</button>
+        <button class="chip" aria-pressed="false" data-m="value">What is it worth?</button>
+      </div>
+      <label for="q">Your own question (optional)</label>
+      <input type="text" id="q" placeholder="e.g. Is this plant safe for children?" maxlength="200">
+      <label for="lang">Answer in</label>
+      <select id="lang">
+        <option value="English">English</option>
+        <option value="Nigerian Pidgin">Nigerian Pidgin</option>
+        <option value="Yoruba">Yoruba</option>
+        <option value="Igbo">Igbo</option>
+        <option value="Hausa">Hausa</option>
+        <option value="French">French</option>
+        <option value="Swahili">Swahili</option>
+        <option value="Spanish">Spanish</option>
+        <option value="Arabic">Arabic</option>
+      </select>
+      <div class="row"><button class="primary grow" id="go" disabled>Explain this</button></div>
+    </div>
+
+    <div class="card" id="out" hidden>
+      <div class="ans" id="ans" aria-live="polite"></div>
+      <div class="row"><button id="say" hidden>Read aloud</button><button id="copy" hidden>Copy</button></div>
+      <div class="meta" id="meta"></div>
+    </div>
+  </div>
+
+  <footer>Made with <a href="https://pollinations.ai/?ref=badge">pollinations.ai</a>. Your photo goes only to the Pollinations vision model you pay for, and is not stored by this page.</footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $=function(i){return document.getElementById(i)};
+var MODEL='openai/gpt-5.4-nano';
+var MAXSIDE=1024, QUALITY=0.72;
+var stream=null, dataUrl=null, mode='explain', lastText='';
+
+function key(){var c=document.querySelector('polli-connect');return c&&c.apiKey}
+function syncGate(){var k=!!key();$('gate').hidden=k;$('app').hidden=!k}
+setInterval(syncGate,600);
+document.addEventListener('change',syncGate,true);
+syncGate();
+
+var MODES={
+ explain:'Identify what is in the photo and explain it clearly: what it is, what it is for, and one interesting fact.',
+ howto:'Explain how to use, operate, repair or look after what is in the photo, in numbered practical steps.',
+ safe:'Judge whether what is in the photo looks safe, for example food, plant, chemical, electrical or a place. Give a clear verdict, then the reasons. If you are unsure, say so and say what to check.',
+ read:'Read every piece of text visible in the photo exactly, then translate it into the answer language and explain what it means.',
+ value:'Say roughly what this item is and what affects its price or condition. Give only a rough range and be honest that you cannot confirm a real price from a photo.'
+};
+Array.prototype.forEach.call(document.querySelectorAll('.chip'),function(b){
+ b.addEventListener('click',function(){
+  mode=b.getAttribute('data-m');
+  Array.prototype.forEach.call(document.querySelectorAll('.chip'),function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
+ });
+});
+
+function stopCam(){if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}}
+function showImg(url){
+ stopCam();
+ var st=$('stage');st.innerHTML='';
+ var im=new Image();im.alt='Your photo';im.src=url;st.appendChild(im);
+ $('snapBtn').hidden=true;$('camBtn').hidden=false;$('go').disabled=false;
+}
+function shrink(srcEl,w,h){
+ var s=Math.min(1,MAXSIDE/Math.max(w,h));
+ var cw=Math.round(w*s),ch=Math.round(h*s);
+ var c=document.createElement('canvas');c.width=cw;c.height=ch;
+ c.getContext('2d').drawImage(srcEl,0,0,cw,ch);
+ return c.toDataURL('image/jpeg',QUALITY);
+}
+function kb(u){return Math.round((u.length*3/4)/1024)}
+
+$('camBtn').addEventListener('click',function(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('hint').textContent='Camera is not available here. Use Choose photo.';return}
+ navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(function(s){
+  stream=s;var v=document.createElement('video');v.setAttribute('playsinline','');v.muted=true;v.srcObject=s;v.play();
+  var st=$('stage');st.innerHTML='';st.appendChild(v);
+  $('snapBtn').hidden=false;$('camBtn').hidden=true;
+ }).catch(function(){$('stage').innerHTML='<div class="hint">Camera blocked. Allow it in your browser, or use Choose photo.</div>'});
+});
+$('snapBtn').addEventListener('click',function(){
+ var v=document.querySelector('#stage video');if(!v||!v.videoWidth)return;
+ dataUrl=shrink(v,v.videoWidth,v.videoHeight);
+ showImg(dataUrl);stat('Photo shrunk to '+kb(dataUrl)+' KB before upload');
+});
+$('file').addEventListener('change',function(e){
+ var f=e.target.files&&e.target.files[0];if(!f)return;
+ var r=new FileReader();
+ r.onload=function(){
+  var im=new Image();
+  im.onload=function(){
+   dataUrl=shrink(im,im.naturalWidth,im.naturalHeight);
+   showImg(dataUrl);
+   stat('Original '+Math.round(f.size/1024)+' KB, sent as '+kb(dataUrl)+' KB');
+  };
+  im.onerror=function(){$('stage').innerHTML='<div class="hint err">That file could not be read as a photo.</div>'};
+  im.src=r.result;
+ };
+ r.readAsDataURL(f);
+});
+function stat(t){$('stat').innerHTML='<span><b>Data saver:</b> '+t+'</span>'}
+
+function esc(s){return s.replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function render(t){
+ var h=esc(t).replace(/^\s*\*\*(.+?)\*\*\s*$/gm,'<h3>$1</h3>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+ $('ans').innerHTML=h;
+}
+
+$('go').addEventListener('click',function(){
+ var k=key();if(!k){syncGate();return}
+ if(!dataUrl)return;
+ var lang=$('lang').value,q=$('q').value.trim();
+ var sys='You are Lite Lens, a calm and practical camera explainer. Answer in '+lang+'. Be short and concrete: at most 160 words. Use plain words a school leaver understands. Do not invent facts you cannot see. If the photo is unclear, say what would help (closer, brighter, another angle). If it shows a person, describe only what they are doing, never who they are.';
+ var ask=MODES[mode]+(q?(' The user also asks: '+q):'');
+ var body={model:MODEL,max_tokens:500,messages:[
+  {role:'system',content:sys},
+  {role:'user',content:[{type:'text',text:ask},{type:'image_url',image_url:{url:dataUrl}}]}]};
+ $('go').disabled=true;$('go').textContent='Looking...';
+ $('out').hidden=false;$('ans').textContent='Thinking...';$('meta').textContent='';$('say').hidden=true;$('copy').hidden=true;
+ var t0=Date.now();
+ fetch('https://gen.pollinations.ai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+k},body:JSON.stringify(body)})
+ .then(function(r){
+   if(r.status===401||r.status===403)throw new Error('Your connection expired. Tap the connect button above and try again.');
+   if(r.status===402)throw new Error('Your Pollinations balance is empty. Top it up from the connect menu.');
+   if(r.status===429)throw new Error('Too many requests at once. Wait a few seconds and try again.');
+   if(!r.ok)throw new Error('Something went wrong ('+r.status+'). Try again.');
+   return r.json();
+ }).then(function(d){
+   var t=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'';
+   if(!t)throw new Error('The model sent back nothing. Try again.');
+   lastText=t;render(t);
+   $('say').hidden=!('speechSynthesis' in window);$('copy').hidden=false;
+   var tk=d.usage&&d.usage.total_tokens;
+   $('meta').textContent='Answered in '+((Date.now()-t0)/1000).toFixed(1)+'s'+(tk?(' using '+tk+' tokens'):'')+'. Paid from your own balance.';
+ }).catch(function(e){
+   $('ans').innerHTML='<span class="err">'+esc(e.message||'Network problem. Check your data and try again.')+'</span>';
+ }).then(function(){$('go').disabled=false;$('go').textContent='Explain this'});
+});
+
+$('say').addEventListener('click',function(){
+ if(!('speechSynthesis' in window))return;
+ speechSynthesis.cancel();
+ var u=new SpeechSynthesisUtterance(lastText.replace(/\*\*/g,''));
+ speechSynthesis.speak(u);
+});
+$('copy').addEventListener('click',function(){
+ if(navigator.clipboard)navigator.clipboard.writeText(lastText).then(function(){$('copy').textContent='Copied';setTimeout(function(){$('copy').textContent='Copy'},1200)});
+});
+window.addEventListener('pagehide',stopCam);
+})();
+</script>
+</body>
+</html>
